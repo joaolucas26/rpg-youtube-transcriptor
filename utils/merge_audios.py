@@ -105,19 +105,5 @@ if __name__ == "__main__":
             if os.path.isdir(target_dir):
                 merge_logs_from_folder(
                     target_dir,
-                    os.path.join(target_dir, "final_session_transcript.txt"),
-                )
-
-
-if __name__ == "__main__":
-    OUTPUTS_DIR = "outputs"
-    if os.path.exists(OUTPUTS_DIR):
-        for folder in os.listdir(OUTPUTS_DIR):
-            video_dir = os.path.join(OUTPUTS_DIR, folder)
-            transcriptions_dir = os.path.join(video_dir, "transcriptions")
-            target_dir = transcriptions_dir if os.path.isdir(transcriptions_dir) else video_dir
-            if os.path.isdir(target_dir):
-                merge_logs_from_folder(
-                    target_dir,
-                    os.path.join(target_dir, "final_session_transcript.txt"),
+                    os.path.join(target_dir, f"{folder}.txt"),
                 )

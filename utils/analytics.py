@@ -351,7 +351,7 @@ class SessionAnalytics:
         if speaker_stats.get("ignored", {}).get("chunks_pct", 0.0) > 25.0:
             diagnostics.append(
                 f"⚠️ MUITOS TRECHOS IGNORADOS ({speaker_stats['ignored']['chunks_pct']:.1f}% dos segmentos): "
-                f"Muitas falas tiveram score < 0.15. Considere reduzir `min_score_threshold` para 0.12 ou melhorar os samples."
+                f"Muitas falas tiveram score < 0.15. Considere reduzir `min_score_threshold` ou melhorar os samples."
             )
 
         if not diagnostics:

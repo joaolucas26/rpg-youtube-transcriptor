@@ -13,9 +13,13 @@ from utils.speaker_identifier import (
     warmup_session_profiles,
     identify_speaker,
 )
-from utils.transcriber import load_whisper_model, transcribe_chunk
+from utils.transcriber import (
+    load_whisper_model,
+    transcribe_chunk,
+)
 from utils.merge_audios import merge_logs_from_folder
 from utils.analytics import SessionAnalytics
+from utils.qwen_processor import QwenSessionProcessor
 
 
 YOUTUBE_URL = ""  # Coloque o link do YouTube aqui
@@ -25,9 +29,15 @@ OUTPUTS_FOLDER = "outputs"
 YOUTUBE_AUDIO_FOLDER = os.path.join(INPUTS_FOLDER, "youtube_original_audio")
 SAMPLES_FOLDER = os.path.join(INPUTS_FOLDER, "sample_audios")
 INITIAL_PROMPT_PATH = os.path.join(INPUTS_FOLDER, "initial_prompt.txt")
+LLM_PROMPT_PATH = os.path.join(INPUTS_FOLDER, "llm_prompt.txt")
 WHISPER_MODEL = "turbo"
 MAX_SPEAKERS = 6
 USE_VOICE_SAMPLES = True  # Defina False para testar o modo sem upload de samples (100% automático)
+
+ENABLE_QWEN_POSTPROCESS = True  # Etapa 1 (entidades) e Etapa 2 (resumo) via Ollama
+QWEN_MODEL = "qwen3.5:9b"
+QWEN_APPLY_FIXES = False  # Mantido False por segurança (evita reescritas automáticas por modelos 9B)
+QWEN_GENERATE_SUMMARY = True
 
 
 def load_initial_prompt(prompt_path: str) -> str:
@@ -41,7 +51,7 @@ def load_initial_prompt(prompt_path: str) -> str:
 
 
 def run_transcription():
-    print("--- Starting Full Transcription Process ---")
+    print("--- Starting Transcription Process ---")
     os.makedirs(YOUTUBE_AUDIO_FOLDER, exist_ok=True)
     os.makedirs(SAMPLES_FOLDER, exist_ok=True)
     os.makedirs(OUTPUTS_FOLDER, exist_ok=True)
@@ -59,24 +69,7 @@ def run_transcription():
     os.makedirs(transcriptions_folder, exist_ok=True)
     os.makedirs(analytics_folder, exist_ok=True)
 
-    for folder in (transcriptions_folder, analytics_folder):
-        for old_file in os.listdir(folder):
-            if old_file.endswith((".txt", ".csv", ".json")):
-                os.remove(os.path.join(folder, old_file))
-
-    suggested_samples_folder = os.path.join(analytics_folder, "suggested_samples")
-    if os.path.exists(suggested_samples_folder):
-        for old_sample in os.listdir(suggested_samples_folder):
-            if old_sample.endswith((".wav", ".ogg", ".flac", ".mp3")):
-                os.remove(os.path.join(suggested_samples_folder, old_sample))
-
-    final_transcript_path = os.path.join(transcriptions_folder, "final_session_transcript.txt")
-
     vad_model, get_speech_timestamps = load_silero_vad_model()
-    speaker_model = load_speaker_model()
-    character_profiles = load_character_profiles(
-        speaker_model, SAMPLES_FOLDER, use_samples=USE_VOICE_SAMPLES
-    )
     whisper_model = load_whisper_model(WHISPER_MODEL)
 
     audio, speech_timestamps = segment_audio_with_vad(
@@ -86,6 +79,27 @@ def run_transcription():
     if not speech_timestamps:
         print("⚠️ Nenhuma fala detectada no áudio.")
         return
+
+    for old_file in os.listdir(transcriptions_folder):
+        if old_file.endswith((".txt", ".csv", ".json")):
+            os.remove(os.path.join(transcriptions_folder, old_file))
+
+    for old_file in os.listdir(analytics_folder):
+        if old_file.endswith((".txt", ".csv", ".json")):
+            os.remove(os.path.join(analytics_folder, old_file))
+
+    suggested_samples_folder = os.path.join(analytics_folder, "suggested_samples")
+    if os.path.exists(suggested_samples_folder):
+        for old_sample in os.listdir(suggested_samples_folder):
+            if old_sample.endswith((".wav", ".ogg", ".flac", ".mp3")):
+                os.remove(os.path.join(suggested_samples_folder, old_sample))
+
+    final_transcript_path = os.path.join(transcriptions_folder, f"{video_folder_name}.txt")
+
+    speaker_model = load_speaker_model()
+    character_profiles = load_character_profiles(
+        speaker_model, SAMPLES_FOLDER, use_samples=USE_VOICE_SAMPLES
+    )
 
     # Warm-up: alinha samples externos ao microfone da sessão e/ou
     # descobre automaticamente os clusters de voz caso o cliente não tenha enviado samples
@@ -144,8 +158,8 @@ def run_transcription():
     except KeyboardInterrupt:
         print("\n⏹️ Execução interrompida pelo usuário! Salvando transcrição parcial e relatório de analytics...")
     finally:
-        # Limpeza de memória
-        del audio
+        # Limpeza completa de RAM e VRAM (libera Whisper, ECAPA-TDNN e VAD antes de subir o Qwen no Ollama)
+        del audio, whisper_model, speaker_model, vad_model
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -153,6 +167,20 @@ def run_transcription():
         # Gerar relatórios de Analytics e unificar logs
         analytics.save_reports(analytics_folder, character_profiles)
         merge_logs_from_folder(transcriptions_folder, final_transcript_path)
+
+        # Pós-processamento com Qwen (Etapa 1: entidades/limpeza + Etapa 2: resumo)
+        if ENABLE_QWEN_POSTPROCESS and os.path.exists(final_transcript_path):
+            try:
+                processor = QwenSessionProcessor(model=QWEN_MODEL)
+                processor.process_session(
+                    transcript_path=final_transcript_path,
+                    analytics_folder=analytics_folder,
+                    llm_prompt_path=LLM_PROMPT_PATH,
+                    apply_fixes=QWEN_APPLY_FIXES,
+                    generate_summary=QWEN_GENERATE_SUMMARY,
+                )
+            except Exception as e:
+                print(f"\n⚠️ Pós-processamento Qwen ignorado ({e}). A transcrição já foi salva normalmente.")
 
 
 if __name__ == "__main__":
