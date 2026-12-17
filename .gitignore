@@ -9,3 +9,6 @@ pretrained_models/*
 !/**/.gitkeep
 !inputs/initial_prompt.txt
 *temp_*
+*.env
+/campaigns
+*__pycache__/

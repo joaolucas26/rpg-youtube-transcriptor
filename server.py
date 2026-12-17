@@ -34,7 +34,7 @@ WHISPER_MODEL = "turbo"
 MAX_SPEAKERS = 6
 USE_VOICE_SAMPLES = True  # Defina False para testar o modo sem upload de samples (100% automático)
 
-ENABLE_QWEN_POSTPROCESS = True  # Etapa 1 (entidades) e Etapa 2 (resumo) via Ollama
+ENABLE_QWEN_POSTPROCESS = False  # Etapa 1 (entidades) e Etapa 2 (resumo) via Ollama
 QWEN_MODEL = "qwen3.5:9b"
 QWEN_APPLY_FIXES = False  # Mantido False por segurança (evita reescritas automáticas por modelos 9B)
 QWEN_GENERATE_SUMMARY = True
