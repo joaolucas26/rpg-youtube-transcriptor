@@ -42,6 +42,12 @@ class CampaignState(InputState):
     saved_files: NotRequired[list[str]]
 
 
+class ChunkExtractorOutputState(TypedDict):
+    """Saida publica de cada worker paralelo (evita colisao em campaign_db)."""
+
+    candidate_entities: Annotated[list[dict[str, Any]], operator.add]
+
+
 class ChunkExtractorState(TypedDict):
     """Estado privado de cada worker paralelo do entity_extractor (via Send)."""
 

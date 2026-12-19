@@ -229,6 +229,7 @@ def find_similar_entities(
         candidate_entities=candidate_entities,
         chunk_index=chunk_index,
     )
+    print(f"[find_similar_entities][chunk {chunk_index}] query='{query}' -> {len(matches)} match(es)")
     if not matches:
         return json.dumps(
             {"encontradas": [], "mensagem": "Nenhuma entidade semelhante encontrada."},
@@ -266,6 +267,7 @@ def propose_candidate_entity(
     norm_desc = _normalize(descricao)
 
     def _reject(reason: str) -> Command:
+        print(f"[propose_candidate_entity][chunk {chunk_index}] REJEITADA '{clean_name}': {reason}")
         return Command(
             update={
                 "messages": [
@@ -316,6 +318,10 @@ def propose_candidate_entity(
         "apelidos": cleaned_aliases,
         "chunk_index": chunk_index,
     }
+    print(
+        f"[propose_candidate_entity][chunk {chunk_index}] ACEITA '{clean_name}' "
+        f"({new_entity['tipo']}) apelidos={cleaned_aliases}"
+    )
 
     return Command(
         update={

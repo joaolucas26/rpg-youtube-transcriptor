@@ -7,7 +7,7 @@ DEFAULT_PROFILE: ProfileName = "dev"
 
 MODEL_PROFILES: dict[str, dict[str, str]] = {
     "dev": {
-        "entity_extractor": "gemini-3.5-flash-lite",
+        "entity_extractor": "gemini-3.8-flash",
         "entity_reconciler": "gemini-3.5-flash-lite",
         "chronicler": "gemini-3.5-flash-lite",
         "librarian": "gemini-3.5-flash-lite",
