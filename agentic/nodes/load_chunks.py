@@ -39,7 +39,7 @@ SHORT_INTERJECTIONS = {
     "é",
 }
 
-DEFAULT_CHUNK_MAX_CHARS = 20000
+DEFAULT_CHUNK_MAX_CHARS = 38000
 DEFAULT_OVERLAP_TURNS = 3
 
 
@@ -52,7 +52,10 @@ def _is_short_interjection(text: str) -> bool:
 
 
 def _parse_and_group_turns(raw_text: str) -> list[str]:
-    """Remove timestamps/interjeicoes curtas e agrupa falas consecutivas do mesmo speaker."""
+    """Remove timestamps/interjeicoes curtas e agrupa falas consecutivas do mesmo speaker.
+
+    Suporta tanto transcricoes com '[HH:MM:SS,mmm] Speaker: texto' quanto texto corrido sem speaker.
+    """
     turns: list[tuple[str, str]] = []
 
     for raw_line in raw_text.splitlines():
@@ -64,23 +67,25 @@ def _parse_and_group_turns(raw_text: str) -> list[str]:
         if match:
             speaker = match.group(1).strip()
             utterance = match.group(2).strip()
+            if _is_short_interjection(utterance):
+                continue
+
+            if turns and turns[-1][0] == speaker:
+                prev_speaker, prev_text = turns[-1]
+                turns[-1] = (prev_speaker, f"{prev_text} {utterance}")
+            else:
+                turns.append((speaker, utterance))
         else:
-            # Linha sem timestamp: anexa ao speaker anterior se existir
-            if turns and not _is_short_interjection(line):
+            if _is_short_interjection(line):
+                continue
+            # Se ja havia falas com speaker, anexa continuacao; se for texto corrido, mantem cada linha
+            if turns and turns[-1][0]:
                 prev_speaker, prev_text = turns[-1]
                 turns[-1] = (prev_speaker, f"{prev_text} {line}")
-            continue
+            else:
+                turns.append(("", line))
 
-        if _is_short_interjection(utterance):
-            continue
-
-        if turns and turns[-1][0] == speaker:
-            prev_speaker, prev_text = turns[-1]
-            turns[-1] = (prev_speaker, f"{prev_text} {utterance}")
-        else:
-            turns.append((speaker, utterance))
-
-    return [f"{speaker}: {text}" for speaker, text in turns]
+    return [f"{speaker}: {text}" if speaker else text for speaker, text in turns]
 
 
 def _split_into_chunks(
