@@ -11,7 +11,7 @@ from agentic.tools import EXTRACTOR_TOOLS
 from utils.utils import _load_base_prompt
 
 PROMPTS_YAML_PATH = str(Path(__file__).resolve().parent.parent / "prompts" / "prompts.yaml")
-MAX_TOOL_ITERATIONS = 10
+MAX_TOOL_ITERATIONS = 4
 
 
 def _format_cast_block(campaign_db: dict[str, Any]) -> str:
@@ -65,7 +65,6 @@ def extractor_agent(state: ChunkExtractorState) -> dict[str, Any]:
     messages = list(state.get("messages") or [])
     chunk_index = state["chunk_index"]
 
-    # Guardrail contra loop infinito: conta turnos do modelo (AIMessage), nao ToolMessages individuais
     ai_turns = sum(1 for msg in messages if isinstance(msg, AIMessage))
     if ai_turns >= MAX_TOOL_ITERATIONS:
         print(
@@ -128,13 +127,13 @@ def extractor_agent(state: ChunkExtractorState) -> dict[str, Any]:
     return {"messages": [response]}
 
 
-_extractor_builder = (
-    StateGraph(ChunkExtractorState, output_schema=ChunkExtractorOutputState)
-    .add_node("extractor_agent", extractor_agent)
-    .add_node("tools", ToolNode(EXTRACTOR_TOOLS))
-    .add_edge(START, "extractor_agent")
-    .add_conditional_edges("extractor_agent", tools_condition)
-    .add_edge("tools", "extractor_agent")
-)
-
-entity_extractor = _extractor_builder.compile()
+def build_entity_extractor():
+    builder: StateGraph[ChunkExtractorState, None, ChunkExtractorState, ChunkExtractorOutputState] = (
+        StateGraph(ChunkExtractorState, output_schema=ChunkExtractorOutputState)
+        .add_node("extractor_agent", extractor_agent)
+        .add_node("tools", ToolNode(EXTRACTOR_TOOLS))
+        .add_edge(START, "extractor_agent")
+        .add_conditional_edges("extractor_agent", tools_condition)
+        .add_edge("tools", "extractor_agent")
+    )
+    return builder.compile()
