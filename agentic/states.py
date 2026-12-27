@@ -9,14 +9,15 @@ from langgraph.graph.message import add_messages
 class InputState(TypedDict):
     """Configuracoes e caminhos fornecidos na entrada do grafo."""
 
-    audio_source: str
-    samples_dir: str
+    audio_source: NotRequired[str]
+    samples_dir: NotRequired[str]
     campaign_name: str
     session_id: str
     campaign_db_path: str
-    prompt_path: str
+    prompt_path: NotRequired[str]
     output_dir: str
     existing_transcript_path: NotRequired[Optional[str]]
+    existing_chronicle_path: NotRequired[Optional[str]]
 
 
 class CampaignState(InputState):
@@ -39,6 +40,8 @@ class CampaignState(InputState):
     # Saidas finais
     updated_campaign_db: NotRequired[dict[str, Any]]
     final_tldr: NotRequired[str]
+    highlights: NotRequired[list[dict[str, Any]]]
+    image_prompts: NotRequired[list[dict[str, Any]]]
     saved_files: NotRequired[list[str]]
 
 
